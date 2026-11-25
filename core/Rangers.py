@@ -115,7 +115,7 @@ class Mage(BaseCharacter):
         self.Attack([dmg], self.GetTarget(False, count=3))
 
     def SkillTwo(self):
-        effect = EffectsGroup(self, "Infect", (BasicEffect(96), -15), Turn=1, identify="Debuff")
+        effect = EffectsGroup(self, "Infect", (BasicEffect.Infect, -15), Turn=1, identify="Debuff")
         for target in self.GetTarget(False, ignoreTaunt=True):
             effect.Give(target)
         self.Charge += 1 # type: ignore
@@ -268,7 +268,7 @@ class Gravity(BaseCharacter):
     def __init__(self):
         super().__init__(2700000, 0, 30, 70, 50, 100, 100, 100, 150,
                         "Gravity of Me\nKioszt minden ellenfélnek 3% Fall hatást 3 körig", 
-                        "Impact\nMegtámad 1 ellenfelet a célpont életének 0.05%-ával Fizikailag", 
+                        "Impact\nMegtámad 1 ellenfelet a célpont életének 0.01%-ával Fizikailag", 
                         "", 
                         "Minden képesség használat előtt kioszt 1 Weight jelölőt valakinek a csapatban. Ha önmagának adja akkor minden társáról és magáról törli, minden törölt után gyógyul 100% M-erővel. A weight jelölő 1%-al növel minden mágikus tulajdonságot", 
                         "")
@@ -295,7 +295,7 @@ class Gravity(BaseCharacter):
 
     def SkillTwo(self):
         target = self.GetTarget(False, count=1)
-        dmg = DMG(target[0].MaxHitPoints*0.05, self.Punctual, DMGDealt=self.DamageDealt)
+        dmg = DMG(target[0].MaxHitPoints*0.01, self.Punctual, DMGDealt=self.DamageDealt)
         self.Attack([dmg], target)
 
 class Sacrifice(BaseCharacter):
@@ -327,7 +327,7 @@ class Sacrifice(BaseCharacter):
         EffectsGroup(self, "Bleeding", (DoTEffects.Bleeding, int(dealt*0.15)), Turn=4, identify="DoT")
 
     def Talent(self):
-        heal = Heal(HealType.Ability, self.PhysicalAttack*0.35*self.RemoveEffect(self, 10, "Sword"), HealMultiple=self.HealMultiple)
+        heal = Heal(HealType.Ability, self.PhysicalAttack*0.35*self.RemoveEffect(self, 10, "Sword")[0], HealMultiple=self.HealMultiple)
         self.Heal(heal, [self])
 
 class Shard(BaseCharacter):
@@ -515,3 +515,26 @@ class Sorcerer(BaseCharacter):
         effect = EffectsGroup(self, "Sorcerer Curse", (BasicEffect.ALL, 15), (DoTEffects.Fall, 7), removable=False, identify="Buff")
         for target in self.GetTarget(True):
             effect.Give(target)
+
+class Thief(BaseCharacter):
+    def __init__(self):
+        super().__init__(2600000, 90, 30, 0, 10, 50, 0, 100, 120, 
+                        "Steal\nMegtámad 1 ellenfelet 100% F-erővel és ellop róla buffot charge darabot",
+                        "Planning\nNő a charge-od 1-el és kap 100% F-erő pajzsot",
+                        "",
+                        "Minden buff és marker amit ellop érték növelést kap 10%-kal. A maximum charge 3",
+                        "")
+
+        self.Charge = CheckedStatBlock(3)
+
+    def SkillOne(self):
+        target = self.GetTarget(False, count=1)[0]
+        dmg = DMG(self.PhysicalAttack, self.Punctual, DMGDealt=self.DamageDealt)
+        self.Attack([dmg], [target])
+        StealedEffects = target.RemoveEffect(self, self.Charge.Value, "Buff")[1]
+        for effect in StealedEffects:
+            effect.CreateClone(10).Give(self)
+
+    def SkillTwo(self):
+        self.Charge += 1
+        ShieldManager(self, [self], self.PhysicalAttack, ShieldType.Normal)

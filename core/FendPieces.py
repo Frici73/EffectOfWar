@@ -62,7 +62,7 @@ class MainMenu:
         CustomCharacterCreate(self.Frame)
 
     def SelectMenu(self, gamemode:Literal["PvP", "BossBattle"]):
-        Selector(self.master, self.Shade)
+        Selector(self.master, self.Shade, gamemode)
 
     def Modifier(self):
         def change():
@@ -196,7 +196,7 @@ class HorizontalHeroList:
         self.Label = Label(self.Frame, bg=BUTTONBG, fg=FG, font=("TkDefaultFont", 24))
         self.Label.place(relx=0, relwidth=0.1, relheight=1, rely=0)
         if HeroType.Warrior in type:
-            self.Label.config(text="     🛡️")
+            self.Label.config(text="    🛡️")
         elif HeroType.Ranger in type:
             self.Label.config(text="⚔️")
         elif HeroType.Support in type:
@@ -206,7 +206,7 @@ class HorizontalHeroList:
 
         self.imgs:list[tuple[Button, PhotoImage]] = []
         for i in range(0, count):
-            photo = PhotoImage(file=self.pathList[i]().IMGPath) # type: ignore
+            photo = PhotoImage(file=self.pathList[i].IMGPath)
             button = Button(master=self.Frame, image=photo)
             button.bind("<Button-3>", lambda e, ind=i: self.__rightclick(e, ind))
             width = 0.9/4
@@ -216,7 +216,7 @@ class HorizontalHeroList:
 
     def __onScroll(self):
         for i in range(int(self.Scale.get()), min(4, len(self.pathList))):
-            self.imgs[i][1].configure(file=self.pathList[i]().IMGPath) # type: ignore
+            self.imgs[i][1].configure(file=self.pathList[i].IMGPath)
             self.Frame.update_idletasks()
 
     def place(self, relx:float, rely:float, relwidth:float, relheight:float):
@@ -301,5 +301,29 @@ class ViewCache:
 
 
 class Selector:
-    def __init__(self, master:Tk, shade:ShadeShower):
-        pass
+    def __init__(self, master:Tk, shade:ShadeShower, gamemode:Literal["PvP", "BossBattle"]):
+        self.frame = genFrame(master, True)
+        self.shade = shade
+        if gamemode == "PvP":
+            self.genPVP()
+        elif gamemode == "BossBattle":
+            self.genBOSS()
+
+    def genPVP(self):
+        HeroLists:list[HorizontalHeroList] = []
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, WarriorsL))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, RangersL, HeroType.Ranger))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, SupportsL, HeroType.Support))
+
+        for index, HeroList in enumerate(HeroLists):
+            HeroList.place(0, 0.33*index, 0.6, 0.33)
+
+    def genBOSS(self):
+        HeroLists:list[HorizontalHeroList] = []
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, WarriorsL))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, RangersL, HeroType.Ranger))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, SupportsL, HeroType.Support))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, BossesL, HeroType.Boss))
+
+        for index, HeroList in enumerate(HeroLists):
+            HeroList.place(0, 0.25*index, 0.6, 0.25)

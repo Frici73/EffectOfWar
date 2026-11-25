@@ -46,13 +46,14 @@ def AttackManager(Attacker:BaseCharacter, targets:list[BaseCharacter], dmgs:list
 
             dmg.Hit -= 1
     for target in targets:
+        taked: int = sum(target.DMGFromLastHits)
         target.DefenseEND(Attacker, dmgs)
         for enemyTeammate in target.Teammates:
             if target == enemyTeammate:
                 continue
-            enemyTeammate.AfterTeammateAttacked(Attacker, dmgs, target)
+            enemyTeammate.AfterTeammateAttacked(Attacker, dmgs, target, taked)
         for teammate in Attacker.Teammates:
-            teammate.AfterEnemyAttacked(Attacker, dmgs, target)
+            teammate.AfterEnemyAttacked(Attacker, dmgs, target, taked)
         target.AfterAttacked(Attacker, dmgs)
 
     return DmgDealt

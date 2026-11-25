@@ -60,6 +60,9 @@ class BasicEffect(Flag):
     BuffImmunity = 8112
     HoTImmunity = 16224
     DoTImmunity = 32448
+    GetHeal = 64896
+
+    Infect = GetHeal | PhysicalDefense | PhysicalAttack
 
     Magical = MagicalKnowledge | ManaSensitive | MagicalAttack | MagicalDefense
     Physical = PhysicalAttack | PhysicalDefense | Punctual | ImmuneSystem
@@ -84,8 +87,9 @@ class StateEffect(Flag):
     Untouchable = 4
     AbsoluteOne = 8
     Border = 16
+    Scared = 32
 
-    ALL = Taunt | Sleep | Untouchable | AbsoluteOne | Border
+    ALL = Taunt | Sleep | Untouchable | AbsoluteOne | Border | Scared
 
 class ComplexEffects(Flag):
     Reincarnation = 1

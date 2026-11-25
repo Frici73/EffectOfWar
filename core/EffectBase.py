@@ -253,3 +253,18 @@ class EffectsGroup:
             self.Turn += roundModify
             if self.Turn < 1:
                 self.Expire(Owner)
+
+    def CreateClone(self, value:None|int=None):
+        effects:list[tuple[BasicEffect|DoTEffects|HoTEffects|ComplexEffects|StateEffect, int|None]] = []
+        effects.append((self.StateEffect, 0))
+
+        alleffects:list[tuple[BasicEffect|DoTEffects|HoTEffects|ComplexEffects|StateEffect, int|None]] = []
+        alleffects += self.BEffects + self.CEffects + self.DoTEffects + self.HoTEffects
+
+        if value != None:
+            for effect in alleffects:
+                second = value if effect[1] == None else effect[1]+value
+                new = (effect[0], second)
+                effects.append(new)
+
+        return EffectsGroup(self.Giver, self.Name, *effects, Turn=self.Turn, removable=self.Removable, identify=self.Identify)

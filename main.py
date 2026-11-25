@@ -4,7 +4,6 @@ from os.path import dirname, join
 lazy from sys import exit as e
 lazy from core.FendPieces import MainMenu
 
-
 window = Tk()
 window.title("Effect of War")
 window.iconbitmap(join(dirname(__file__), "Resources", "icon.ico"))

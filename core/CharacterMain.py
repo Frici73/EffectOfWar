@@ -1,7 +1,7 @@
 lazy from .Enums import HeroType, TargetLogic, Skill, HealType, ShieldType, AttackType, ShiftMode, CounterType, BasicEffect, ComplexEffects, DoTEffects, HoTEffects, StateEffect
 
 lazy from collections.abc import Callable
-lazy from random import shuffle, randint
+lazy from random import shuffle, randint, choice
 lazy from os.path import join
 lazy from . import BASEPATH
 lazy from .EffectBase import Contains, MaxValue, EffectsGroup, Count
@@ -45,6 +45,11 @@ class StatBlock:
         if newInit != None:
             self.__INITIAL = newInit # type: ignore
         self.__current = self.__INITIAL
+
+    def copy(self):
+        sblock = StatBlock(self.__INITIAL, self._onChange)
+        sblock.__current = self.__current
+        return sblock
 
     def __eq__(self, value:int|StatBlock|object):
         if type(value) == StatBlock:
@@ -170,9 +175,9 @@ class StatBlock:
         return self.__INITIAL
 
 class CheckedStatBlock(StatBlock):
-    def __init__(self, InitialValue: int):
-        super().__init__(InitialValue)
-        self.Value = 0
+    def __init__(self, MaxValue: int, StartValue:int=0):
+        super().__init__(MaxValue)
+        self.Value = StartValue
         del self.OnChange
 
     @staticmethod
@@ -374,7 +379,7 @@ class BaseCharacter:
 
     @classproperty
     def Name(cls) -> str:
-        return str(cls).split(".")[-1][:-2].replace("_", " ")
+        return str(cls).split(".")[-1][:-2].replace("__", "-").replace("_", " ")
 
     @classproperty
     def Custom(cls):
@@ -511,9 +516,10 @@ class BaseCharacter:
 
         # kiszűrjük a Taunt-tal rendelkező célpontokat
         for Character in SelectedTeam:
+            scared = Contains(Character.Effects, StateEffect.Scared)
             if Contains(Character.Effects, StateEffect.Taunt):
                 Taunted.append(Character)
-            else:
+            elif (scared != None and scared.Giver == self) or len(SelectedTeam) == 1:
                 Targets.append(Character)
         if len(Taunted) > 0 and not ignoreTaunt:
             Taunted.sort(key=lambda char:char.Slot)
@@ -563,6 +569,9 @@ class BaseCharacter:
         return DMGDealtSummed, Hitted.count(True)
 
     def Heal(self, heal:Heal, targets:list[BaseCharacter]):
+        """
+        heal value, healed teammates count
+        """
         Healing = HealManager(self, targets, heal)
         return sum(Healing), len(Healing)-Healing.count(0)
 
@@ -585,9 +594,9 @@ class BaseCharacter:
         else: 
             val = MaxValue(self.Effects, ComplexEffects.Fear)
             Fear:int = 0 if val == None else val[1]
-            Dealt:int = max(Dmg.DMGDealt+Fear-self.DamageResistance, 0)
-            Physical:int = max(int(Dmg.PhysicalPower-self.PhysicalDefense*Dmg.IgnorePhysicalDefense)*Dmg.Punctual, 0)
-            Magical:int = max(int(Dmg.MagicalPower-self.MagicalDefense*Dmg.IgnoreMagicalDefense)*Dmg.MagicalKnowledge, 0)
+            Dealt:int = max(Dmg.DMGDealt+Fear-self.Identity.DamageResistance, 0)
+            Physical:int = max(int(Dmg.PhysicalPower-self.Identity.PhysicalDefense*Dmg.IgnorePhysicalDefense)*Dmg.Punctual, 0)
+            Magical:int = max(int(Dmg.MagicalPower-self.Identity.MagicalDefense*Dmg.IgnoreMagicalDefense)*Dmg.MagicalKnowledge, 0)
             TakedDMG = (Physical+Magical)*Dealt
 
         self.DMGFromLastHits.append(TakedDMG)
@@ -634,7 +643,7 @@ class BaseCharacter:
                     teammate.OnTeammateDead(self, Attacker)
                 for enemy in self.Enemies:
                     enemy.OnEnemyDead(self, Attacker)
-                self.OnSelfDead(Attacker)
+                self.Identity.OnSelfDead(Attacker)
 
     def BeforeAttacked(self, Attacker:BaseCharacter, Dmg:list[DMG]):
         pass
@@ -659,13 +668,13 @@ class BaseCharacter:
     def BeforeTeammateAttacked(self, Attacker:BaseCharacter, Dmg:list[DMG], Teammate:BaseCharacter):
         pass
 
-    def AfterTeammateAttacked(self, Attacker:BaseCharacter, Dmg:list[DMG], Teammate:BaseCharacter):
+    def AfterTeammateAttacked(self, Attacker:BaseCharacter, Dmg:list[DMG], Teammate:BaseCharacter, taked:int):
         pass
 
     def BeforeEnemyAttacked(self, Attacker:BaseCharacter, Dmg:list[DMG], Enemy:BaseCharacter):
         pass
 
-    def AfterEnemyAttacked(self, Attacker:BaseCharacter, Dmg:list[DMG], Enemy:BaseCharacter):
+    def AfterEnemyAttacked(self, Attacker:BaseCharacter, Dmg:list[DMG], Enemy:BaseCharacter, taked:int):
         pass
 
 
@@ -679,7 +688,9 @@ class BaseCharacter:
         """
         if self.Dead:
             return (0, 0)
-        Taked:int = int((self.ImmuneSystem * Heal.Physical + self.ManaSensitive * Heal.Magical) * Heal.HealMultiple) if Heal.Type != HealType.Lifesteal else Heal.Physical
+        infect = MaxValue(self.Effects, BasicEffect.Infect)
+        infect = 1 if infect == None else 1-infect[1]//100
+        Taked:int = int((self.ImmuneSystem * Heal.Physical + self.ManaSensitive * Heal.Magical) * Heal.HealMultiple * infect) if Heal.Type != HealType.Lifesteal else int(Heal.Physical*infect)
         NonTaked:int = 0
         Maximum = max(0, self.MaxHitPoints-self.HitPoints)
         if Maximum == 0:
@@ -761,14 +772,17 @@ class BaseCharacter:
         chance -1 = granted
         """
         removed = 0
+        removedEffects:list[EffectsGroup] = []
         if Effect == None:
             if Count == 0:
                 for i in range(len(self.Effects)-1, -1, -1):
+                    removedEffects.append(self.Effects[i])
                     self.Effects[i].Remove(self, Remover, chance)
                     removed += 1
             else:
                 shuffle(self.Effects)
                 for i in range(Count): 
+                    removedEffects.append(self.Effects[i])
                     self.Effects[0].Remove(self, Remover, chance) # 0 because, the 0 is always changing after remove
                     removed += 1
         elif isinstance(Effect, str):
@@ -776,6 +790,7 @@ class BaseCharacter:
                 effect = self.Effects[i]
                 if effect.Name == Effect or effect.Identify == Effect:
                     Count-=1
+                    removedEffects.append(self.Effects[i])
                     effect.Remove(self, Remover, chance)
                     removed += 1
                     if Count == 0:
@@ -785,12 +800,13 @@ class BaseCharacter:
                 effect = self.Effects[i]
                 if any(effect.Contains(e) for e in Effect): # effect.Contains(Effect)
                     Count-=1
+                    removedEffects.append(self.Effects[i])
                     effect.Remove(self, Remover, chance)
                     removed += 1
                     if Count == 0:
                         break
 
-        return removed
+        return (removed, removedEffects)
 
     def BeforeGetEffect(self, giver:BaseCharacter, effect:EffectsGroup):
         pass
