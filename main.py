@@ -1,7 +1,7 @@
 from tkinter import Tk
 from os.path import dirname, join
 
-lazy from sys import exit as e
+lazy from sys import exit
 lazy from core.FendPieces import MainMenu
 
 window = Tk()
@@ -12,4 +12,4 @@ window.state("zoomed")
 Menu = MainMenu(window)
 
 window.mainloop()
-e(0) # close the app, when the window is closed
+exit(0) # close the app, when the window is closed

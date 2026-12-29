@@ -396,11 +396,17 @@ class Berserker(BaseCharacter):
                         "Minden elvesztett % elvesztett élete után nő a sebzése 1%-ot és csökken a DMGRes-e 1%-ot", 
                         "")
         self.HitPoints.OnChange(self.Unique)
+        self.MaxHitPoints.OnChange(self.Unique)
 
     def Unique(self, prev:int, new:int, stat:StatBlock):
-        change = self.MaxHitPoints//new - self.MaxHitPoints//prev
-        self.DamageDealt -= change
-        self.DamageResistance += change
+        if stat is self.HitPoints:
+            change = self.MaxHitPoints//new - self.MaxHitPoints//prev
+            self.DamageDealt -= change
+            self.DamageResistance += change
+        else:
+            change = int(new//self.HitPoints - prev//self.HitPoints)
+            self.DamageDealt -= change
+            self.DamageResistance += change
 
     def SkillOne(self):
         dmg = DMG(self.PhysicalAttack*1.25, self.Punctual, self.MagicalAttack*1.25, self.MagicalKnowledge, self.DamageDealt)

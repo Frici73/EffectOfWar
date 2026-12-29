@@ -1,18 +1,19 @@
 lazy from .Enums import HeroType, TargetLogic, Skill, HealType, ShieldType, AttackType, ShiftMode, CounterType, BasicEffect, ComplexEffects, DoTEffects, HoTEffects, StateEffect
-
 lazy from collections.abc import Callable
 lazy from random import shuffle, randint, choice
 lazy from os.path import join
 lazy from . import BASEPATH
-lazy from .EffectBase import Contains, MaxValue, EffectsGroup, Count
+lazy from .EffectBase import Contains, EffectsGroup, Count, MaxValue
 lazy from .EventManager import AttackManager, HealManager, ShieldManager, EffectManager, DMG, Heal
-lazy from .ClassProperty import classproperty
+lazy from .GameManager import ConsoleText
+lazy from Tools.decorators import classproperty
 
 
 Team1:list[BaseCharacter] = []
 Team2:list[BaseCharacter] = []
 Team1Focused:int|None = None
 Team2Focused:int|None = None
+BreakTurn = False
 
 
 def ContainsFocused(targets:list[BaseCharacter]):
@@ -195,7 +196,7 @@ class Shift:
     def __init__(self, modeCount:int=1, cooldown:int=1, mode:ShiftMode=ShiftMode.Line):
         self.Phase = StatBlock(modeCount, self.__onChange) # from 1 to modeCount
         self.Phase -= (self.Phase.Init-1) # start value is 1
-        self.mode = mode
+        self._mode = mode
         self.Cooldown = StatBlock(cooldown)
 
     def EndOfTurn(self):
@@ -204,25 +205,25 @@ class Shift:
 
     def __onChange(self, prev:int, new:int, phase:StatBlock):
         if phase.Value > phase.Init:
-            if self.mode == ShiftMode.Line:
-                self.mode = ShiftMode.LineReversed
+            if self._mode == ShiftMode.Line:
+                self._mode = ShiftMode.LineReversed
                 phase -= 2
-            if self.mode == ShiftMode.Circle: 
+            if self._mode == ShiftMode.Circle: 
                 phase -= phase.Init # Value - Init = 1 in my mind
         elif phase.Value == 0:
-            self.mode = ShiftMode.Line 
+            self._mode = ShiftMode.Line 
             self.Phase += 1
 
     def Shift(self):
         if self.Cooldown == 0:
             self.Cooldown.Reset()
-            if self.mode == ShiftMode.LineReversed:
+            if self._mode == ShiftMode.LineReversed:
                 self.Phase -= 1
             else:
                 self.Phase += 1
 
     def __eq__(self, value: object) -> bool:
-        return self.mode == value
+        return self._mode == value
 
 
 class Talent:
@@ -263,7 +264,11 @@ class Counter:
         self.MagicalKnowledgeIncrease:int = 0
         self.DMGDealtIncrease:int = 0
 
-    def Set(self, Turn:int=0, MagicalAttackIncrease:float=0, PhysicalAttackIncrease:float=0, PunctualIncrease:int=0, MagicalKnowledgeIncrease:int=0, DMGDealtIncrease:int=0, Type:CounterType=CounterType.Counter, Hit:int=1):
+    @property
+    def Has(self):
+        return self.Turn == 0
+
+    def Set(self, Turn:int=0, MagicalAttackIncrease:float=1, PhysicalAttackIncrease:float=1, PunctualIncrease:int=0, MagicalKnowledgeIncrease:int=0, DMGDealtIncrease:int=0, Type:CounterType=CounterType.Counter, Hit:int=1):
         self.MagicalAttackIncrease = MagicalAttackIncrease
         self.PhysicalAttackIncrease = PhysicalAttackIncrease
         self.PunctualIncrease = PunctualIncrease
@@ -278,17 +283,29 @@ class Counter:
         if self.Turn > 0:
             self.Turn -= 1
         if self.Turn == 0:
-            self.Set()
+            self.Set(MagicalAttackIncrease=0, PhysicalAttackIncrease=0)
+
+    def Reset(self):
+        if self.Turn == 0:
+            return False
+        while self.Turn > 0:
+            self.EndOfTurn()
+        return True
 
     def Counter(self, Attacker:BaseCharacter):
+        text = ""
         if self.Turn == 0:
             return
         dmg = DMG(self.Owner.PhysicalAttack*self.PhysicalAttackIncrease, self.Owner.Punctual+self.PunctualIncrease, self.Owner.MagicalAttack*self.MagicalAttackIncrease, self.Owner.MagicalKnowledge+self.MagicalKnowledgeIncrease, self.Hit, self.Owner.DamageDealt+self.DMGDealtIncrease, AType=AttackType.Counter)
         targets = None
         if self.CType == CounterType.Counter:
             targets = [Attacker]
+            text = Attacker.Name
         else:
-            targets = Attacker.Teammates
+            targets = self.Owner.GetTarget(self.Owner.isTeammate(Attacker), ignoreTaunt=True)
+            for target in targets:
+                text += f"{target.Name}, "
+        ConsoleText.Text(f"Counter Attack: {self.Owner.Name} -> {text}")
         AttackManager(self.Owner, targets, [dmg])
 
 
@@ -304,6 +321,7 @@ class Reflect:
     def Reflecting(self, TakedDMG:int, Attacker:BaseCharacter, Defender:BaseCharacter):
         if self.Turn == 0:
             return
+        ConsoleText.Text(f"Reflect: {Defender} -> {Attacker}")
         dmg = DMG(AType=AttackType.Reflect, PhysicalPower=int(TakedDMG*self.Percent))
         AttackManager(Defender, [Attacker], [dmg])
 
@@ -447,7 +465,7 @@ class BaseCharacter:
         pass 
 
     def SkillUse(self, UsedSkill:Skill):
-        if UsedSkill == Skill.Talent and not (type(self.TalentState) == Talent and self.TalentState.CanUse()) or self.UsableSkills == 0 and UsedSkill != Skill.Talent:
+        if BreakTurn or (UsedSkill == Skill.Talent and not (type(self.TalentState) == Talent and self.TalentState.CanUse())) or (self.UsableSkills == 0 and UsedSkill != Skill.Talent):
             return
         self.BeforeSkillUse(UsedSkill)
         for teammate in self.Teammates:
@@ -460,12 +478,16 @@ class BaseCharacter:
             enemy.BeforeEnemySkillUse(UsedSkill, self)
 
         if UsedSkill == Skill.Talent:
+            ConsoleText.Text(f"{self.Identity.Name}: Talent",  new=True)
             self.Talent()
         elif UsedSkill == Skill.SkillOne:
+            ConsoleText.Text(f"{self.Identity.Name}: {self.SkillOneDesc.split("\n")[0]}",  new=True)
             self.SkillOne()
         elif UsedSkill == Skill.SkillTwo:
+            ConsoleText.Text(f"{self.Identity.Name}: {self.SkillTwoDesc.split("\n")[0]}", new=True)
             self.SkillTwo()
         else:
+            ConsoleText.Text(f"{self.Identity.Name}: {self.SkillThreeDesc.split("\n")[0]}",  new=True)
             self.SkillThree()
 
         for teammate in self.Teammates:
@@ -636,14 +658,25 @@ class BaseCharacter:
             self.HitPoints -= Taked
             Attacker.TotalDamageDealt += Taked
             self.TotalDamageTaken += Taked
+            ConsoleText.Text(f"Take damage: {self.Name} <- {Attacker.Identity.Name} ~ {Taked}")
 
             if self.Dead and not Contains(self.Effects, StateEffect.Untouchable):
+                ConsoleText.Text(f"Death: {self.Name} by {Attacker.Identity.Name}")
                 Attacker.KillCount += 1
                 for teammate in self.Teammates:
                     teammate.OnTeammateDead(self, Attacker)
                 for enemy in self.Enemies:
                     enemy.OnEnemyDead(self, Attacker)
                 self.Identity.OnSelfDead(Attacker)
+
+                reincarnation = MaxValue(self.Effects, ComplexEffects.Reincarnation)
+                if reincarnation == None:
+                    for effect in self.Effects:
+                        effect.Expire(self)
+                    return
+                ConsoleText.Text(f"Revive: {self.Name} by {reincarnation[0].Giver.Identity.Name}'s {reincarnation[0].Name} effect")
+                self.HitPoints.Value = self.MaxHitPoints * reincarnation[1]
+                reincarnation[0].Expire(self, -1)
 
     def BeforeAttacked(self, Attacker:BaseCharacter, Dmg:list[DMG]):
         pass
@@ -703,7 +736,9 @@ class BaseCharacter:
         self.HitPoints += Taked
         if Heal.Type == HealType.Regeneration:
             self.TotalRegeneration += Taked
+            ConsoleText.Text(f"Regenerate: {self.Name} ~ {Taked}")
         else:
+            ConsoleText.Text(f"Heal: {self.Name} Healed by {Healer.Name} ~ {Taked}")
             Healer.TotalHealing += Taked
 
         return (NonTaked, Taked)
@@ -847,7 +882,7 @@ class BaseCharacter:
         for effect in self.Effects:
             effect.EndOfTurn(self, True)
 
-    # Dead related functions
+    # Death related functions
     def OnTeammateDead(self, teammate:BaseCharacter, attacker:BaseCharacter):
         pass
 
@@ -856,3 +891,24 @@ class BaseCharacter:
 
     def OnSelfDead(self, attacker:BaseCharacter):
         pass
+
+
+class BaseBoss(BaseCharacter):
+    def __init__(self, HitPoints: int, PhysicalAttack: int, PhysicalDefense: int, MagicalAttack: int, MagicalDefense: int, ManaSensitive: int = 100, MagicalKnowledge: int = 100, ImmuneSystem: int = 100, Punctual: int = 100, SkillOne: str = "", SkillTwo: str = "", SkillThree: str = "", Special: str = "", Chance:str = "", Talent: str = ""):
+        super().__init__(HitPoints, PhysicalAttack, PhysicalDefense, MagicalAttack, MagicalDefense, ManaSensitive, MagicalKnowledge, ImmuneSystem, Punctual, SkillOne, SkillTwo, SkillThree, Special, Talent)
+        self.ChanceSys = Chance
+
+    def WhichSkill(self, S1Chance:int=33, S2Chance:int=33, count=2):
+        for i in range(count):
+            random = randint(1, 100)
+            if random <= S1Chance:
+                self.SkillUse(Skill.SkillOne)
+            elif random <= S1Chance+S2Chance:
+                self.SkillUse(Skill.SkillTwo)
+            else:
+                self.SkillUse(Skill.SkillThree)
+
+    def CanIUseTalent(self, chance:int):
+        if self.TalentState.Stack == 0 or randint(1, 100) > chance:
+            return
+        self.SkillUse(Skill.Talent)

@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, Literal
 
 lazy from .Enums import BasicEffect, ComplexEffects, DoTEffects, HoTEffects, StateEffect, AttackType, HealType
 lazy from .EventManager import HealManager, AttackManager, DMG, Heal
+lazy from .GameManager import ConsoleText
 lazy from collections.abc import Callable
 lazy from random import randint
 lazy from copy import deepcopy
@@ -9,11 +10,11 @@ lazy from copy import deepcopy
 if TYPE_CHECKING:
     from .CharacterMain import BaseCharacter, StatBlock
 
-def Contains(effects:list[EffectsGroup], SEffect:BasicEffect|DoTEffects|HoTEffects|ComplexEffects|StateEffect|str):
+def Contains(effects:list[EffectsGroup], SEffect:BasicEffect|DoTEffects|HoTEffects|ComplexEffects|StateEffect|str, giver:BaseCharacter|None=None):
     for effect in effects:
-        if type(SEffect) == str and effect.Name == SEffect:
+        if type(SEffect) == str and effect.Name == SEffect and (giver == None or giver == effect.Giver):
             return effect
-        elif isinstance(SEffect, (BasicEffect,DoTEffects,HoTEffects,ComplexEffects,StateEffect)) and effect.Contains(SEffect):
+        elif isinstance(SEffect, (BasicEffect,DoTEffects,HoTEffects,ComplexEffects,StateEffect)) and effect.Contains(SEffect) and (giver == None or giver == effect.Giver):
             return effect
     return None
 
@@ -82,7 +83,7 @@ class EffectsGroup:
           """
           -1 granted
           """
-          if (self.Removable or Owner == self.Giver) and (chance == -1 or randint(1, 100) <= chance):
+          if (self.Removable or Remover == self.Giver) and (chance == -1 or randint(1, 100) <= chance):
             self._OnRemove(Owner, Remover, self)
             self.__RemoveEffects(Owner)
             Owner.Effects.remove(self)
@@ -142,9 +143,14 @@ class EffectsGroup:
             case "Debuff": SBlock = target.DebuffImmunity
             case "DoT": SBlock = target.DoTImmunity
             case "HoT": SBlock = target.HoTImmunity
+
+        txt = "failed"
         if chance == -1 or randint(1, 100) <= chance-SBlock:
+            txt = "success"
             target.Effects.append(deepcopy(self))
             self.EffectOnAdd(target)
+        ConsoleText.Text(f"{self.Name} effect: {self.Giver} -> {target} ~ {txt}")
+        return txt == "success"
 
     def EffectOnAdd(self, Owner:BaseCharacter):
         self.__StatModify(Owner, True)

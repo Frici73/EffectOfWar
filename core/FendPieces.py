@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, Literal
 lazy from tkinter import Tk, Button, Frame, Label, Text, Scale, PhotoImage, Event, Checkbutton, END, NORMAL, DISABLED, BooleanVar, StringVar
 lazy from os import listdir, remove
 lazy from os.path import join, relpath
-lazy from .CharacterMain import Team1Focused, Team2Focused, Team1, Team2
+lazy from .CharacterMain import Team1Focused, Team2Focused, Team1, Team2, BreakTurn
 lazy from .GameManager import WarriorsL, RangersL, SupportsL, BossesL, LoadAll
 lazy from .Enums import HeroType
 lazy from . import BASEPATH

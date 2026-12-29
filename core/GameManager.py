@@ -8,8 +8,11 @@ class ConsoleText: # main.py-ból a callback a "konzolra" lesz állítva, így a
     callback:Callable[[str], None] = lambda text: None
 
     @classmethod
-    def Text(cls, txt:str):
-        cls.callback(txt)
+    def Text(cls, txt:str, new=False):
+        if not new:
+            txt = f"\t{txt}"
+
+        cls.callback(f"{txt}\n")
 
 WarriorsL:list[Type[BaseCharacter]] = []
 RangersL:list[Type[BaseCharacter]] = []
