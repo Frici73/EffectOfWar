@@ -373,7 +373,7 @@ class Collect(BaseCharacter):
                         "Mikor egy ellenfél kap buffot gyógyul 20% M erővel",
                         "")
 
-    def AfterEnemyGetEffect(self, giver: BaseCharacter, Enemy: BaseCharacter, effect: EffectsGroup):
+    def AfterEnemyGetEffect(self, Enemy: BaseCharacter, effect: EffectsGroup):
         if effect.Identify != "Buff":
             return
 

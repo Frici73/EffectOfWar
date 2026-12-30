@@ -4,7 +4,7 @@ lazy from random import shuffle, randint, choice
 lazy from os.path import join
 lazy from . import BASEPATH
 lazy from .EffectBase import Contains, EffectsGroup, Count, MaxValue
-lazy from .EventManager import AttackManager, HealManager, ShieldManager, EffectManager, DMG, Heal
+lazy from .EventManager import AttackManager, HealManager, ShieldManager, DMG, Heal
 lazy from .GameManager import ConsoleText
 lazy from Tools.decorators import classproperty
 
@@ -843,24 +843,24 @@ class BaseCharacter:
 
         return (removed, removedEffects)
 
-    def BeforeGetEffect(self, giver:BaseCharacter, effect:EffectsGroup):
+    def BeforeGetEffect(self, effect:EffectsGroup):
         pass
 
-    def AfterGetEffect(self, giver:BaseCharacter, effect:EffectsGroup):
-        pass
-
-
-    def BeforeTeammateGetEffect(self, giver:BaseCharacter, Teammate:BaseCharacter, effect:EffectsGroup):
-        pass
-    
-    def AfterTeammateGetEffect(self, giver:BaseCharacter, Teammate:BaseCharacter, effect:EffectsGroup):
+    def AfterGetEffect(self, effect:EffectsGroup):
         pass
 
 
-    def BeforeEnemyGetEffect(self, giver:BaseCharacter, Enemy:BaseCharacter, effect:EffectsGroup):
+    def BeforeTeammateGetEffect(self, Teammate:BaseCharacter, effect:EffectsGroup):
         pass
     
-    def AfterEnemyGetEffect(self, giver:BaseCharacter, Enemy:BaseCharacter, effect:EffectsGroup):
+    def AfterTeammateGetEffect(self, Teammate:BaseCharacter, effect:EffectsGroup):
+        pass
+
+
+    def BeforeEnemyGetEffect(self, Enemy:BaseCharacter, effect:EffectsGroup):
+        pass
+    
+    def AfterEnemyGetEffect(self, Enemy:BaseCharacter, effect:EffectsGroup):
         pass
 
     # Turn related functions

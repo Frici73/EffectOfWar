@@ -135,22 +135,50 @@ class EffectsGroup:
             AttackManager(Owner, [Owner], [DMG(AType=AttackType.Reflect, PhysicalPower=TotalHpChange)])
 
 
-    def Give(self, target:BaseCharacter, chance:int=100):
+    def Give(self, targets:BaseCharacter|list[BaseCharacter], chance:int=100):
         """-1 is granted"""
         SBlock:StatBlock = None # type: ignore
+        get = ""
         match self.Identify:
-            case "Buff": SBlock = target.BuffImmunity
-            case "Debuff": SBlock = target.DebuffImmunity
-            case "DoT": SBlock = target.DoTImmunity
-            case "HoT": SBlock = target.HoTImmunity
+            case "Buff": get = "BuffImmunity"
+            case "Debuff": get = "DebuffImmunity"
+            case "DoT": get = "DoTImmunity"
+            case "HoT": get = "HoTImmunity"
 
+        if not isinstance(targets, list):
+            targets = [targets]
+
+        success = 0
         txt = "failed"
-        if chance == -1 or randint(1, 100) <= chance-SBlock:
-            txt = "success"
-            target.Effects.append(deepcopy(self))
-            self.EffectOnAdd(target)
-        ConsoleText.Text(f"{self.Name} effect: {self.Giver} -> {target} ~ {txt}")
-        return txt == "success"
+        for target in targets:
+            if target.Dead:
+                continue
+            target.BeforeGetEffect(self)
+            for teammate in target.Teammates:
+                if target == teammate:
+                    continue
+                teammate.BeforeTeammateGetEffect(target, self)
+            for enemy in target.Enemies:
+                enemy.BeforeEnemyGetEffect(target, self)
+    
+            if chance == -1 or randint(1, 100) <= chance-SBlock:
+                success += 1
+                txt = "success"
+                target.Effects.append(deepcopy(self))
+                self.EffectOnAdd(target)
+            else:
+                txt = "failed"
+            ConsoleText.Text(f"{self.Name} effect: {self.Giver} -> {target} ~ {txt}")
+    
+            for enemy in target.Enemies:
+                enemy.AfterEnemyGetEffect(target, self)
+            for teammate in target.Teammates:
+                if target == teammate:
+                    continue
+                teammate.AfterTeammateGetEffect(target, self)
+            target.AfterGetEffect(self)
+        
+        return success
 
     def EffectOnAdd(self, Owner:BaseCharacter):
         self.__StatModify(Owner, True)

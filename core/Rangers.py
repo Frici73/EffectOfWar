@@ -44,7 +44,7 @@ class Breaker(BaseCharacter):
         effect = EffectsGroup(self, "Defense-related-", (BasicEffect.Defense, -3), Turn=5, identify="Debuff")
         target = self.GetTarget(False, count=1)
         self.Attack([dmg], target)
-        effect.Give(target[0])
+        effect.Give(target)
 
     def Unique(self):
         count = 0
@@ -94,7 +94,7 @@ class Mage(BaseCharacter):
                         "")
         self.Charge = CheckedStatBlock(4)
 
-    def AfterGetEffect(self, giver: BaseCharacter, effect: EffectsGroup):
+    def AfterGetEffect(self, effect: EffectsGroup):
         self.Unique()
 
     def EndOfTurn(self):
@@ -108,7 +108,7 @@ class Mage(BaseCharacter):
             if effect.Identify == "Buff":
                 buffs += 1
         
-        EffectsGroup(self, "Mage Magic", (BasicEffect(30), 2*buffs), removable=False, identify="Buff")
+        EffectsGroup(self, "Mage Magic", (BasicEffect(30), 2*buffs), removable=False, identify="Buff").Give(self, -1)
 
     def SkillOne(self):
         dmg = DMG(MagicalPower=self.MagicalAttack, MagicalKnowledge=self.MagicalKnowledge, DMGDealt=self.DamageDealt)
@@ -278,7 +278,7 @@ class Gravity(BaseCharacter):
         effect.SetCallbackRemove(self.Unique)
         effect.Give(self.GetTarget(True, TargetLogic.Random, 1)[0])
 
-    def AfterGetEffect(self, giver: BaseCharacter, effect: EffectsGroup):
+    def AfterGetEffect(self, effect: EffectsGroup):
         if effect.Name != "Weight":
             return
         for mate in self.GetTarget(True):
@@ -428,7 +428,7 @@ class Rat(BaseCharacter):
     def Unique(self):
         EffectsGroup(self, "Rat buff", (BasicEffect(1025), 2), Turn=8, removable=False, identify="Buff").Give(self)
 
-    def AfterGetEffect(self, giver: BaseCharacter, effect: EffectsGroup):
+    def AfterGetEffect(self, effect: EffectsGroup):
         self.Unique()
 
     def SkillOne(self):

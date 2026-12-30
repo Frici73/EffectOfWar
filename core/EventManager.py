@@ -109,28 +109,6 @@ def ShieldManager(Shielder:BaseCharacter, targets:list[BaseCharacter], shield:in
             teammate.AfterTeammateGetShield(Shielder, shield, target)
         target.AfterGetShield(Shielder, shield)
 
-def EffectManager(Giver:BaseCharacter, targets:list[BaseCharacter], effect:EffectsGroup, chance:int=100):
-    for target in targets:
-        if target.Dead:
-            continue
-        target.BeforeGetEffect(Giver, effect)
-        for teammate in target.Teammates:
-            if target == teammate:
-                continue
-            teammate.BeforeTeammateGetEffect(Giver, target, effect)
-        for enemy in target.Enemies:
-            enemy.BeforeEnemyGetEffect(Giver, target, effect)
-
-        effect.Give(target, chance)
-
-        for enemy in target.Enemies:
-            enemy.AfterEnemyGetEffect(Giver, target, effect)
-        for teammate in target.Teammates:
-            if target == teammate:
-                continue
-            teammate.AfterTeammateGetEffect(Giver, target, effect)
-        target.AfterGetEffect(Giver, effect)
-
 class DMG:
     def __init__(self, PhysicalPower:StatBlock|int=0, Punctual:StatBlock|int=0, MagicalPower:StatBlock|int=0, MagicalKnowledge:StatBlock|int=0, DMGDealt:StatBlock|int=0, hit:int=1, IgnoreMagicalDefense:int=0, IgnorePhysicalDefense:int=0, AType:AttackType=AttackType.Attack):
         self.Type = AType
