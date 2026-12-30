@@ -406,19 +406,19 @@ class BaseCharacter:
     @classproperty
     def HeroType(self):
         types = {"Warriors":"warrior", "Rangers":"ranger", "Supports":"support", "Bosses":"boss"}
-        for type, DirName in types:
-            if self.__class__.__module__.split(".")[-1] == type:
-                return DirName
+        for key in types.keys():
+            if self.__module__.split(".")[-1] == key:
+                return types[key]
         return ""
 
     @classproperty
     def IMGPath(cls):
-        SecDir = ""
+        SecDir:str = ""
         if cls.Custom:
             SecDir = "custom"
         else:
             SecDir = cls.HeroType
-        return join(BASEPATH, "Resources", SecDir, cls.Name.replace(" ", ""))
+        return join(BASEPATH, "Resources", SecDir, cls.Name.replace(" ", "")+".png")
 
     @property
     def Dead(self):

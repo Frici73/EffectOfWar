@@ -3,8 +3,8 @@ from typing import TYPE_CHECKING, Literal
 lazy from tkinter import Tk, Button, Frame, Label, Text, Scale, PhotoImage, Event, Checkbutton, END, NORMAL, DISABLED, BooleanVar, StringVar
 lazy from os import listdir, remove
 lazy from os.path import join, relpath
-lazy from .CharacterMain import Team1Focused, Team2Focused, Team1, Team2, BreakTurn
-lazy from .GameManager import WarriorsL, RangersL, SupportsL, BossesL, LoadAll
+lazy from .CharacterMain import Team1Focused, Team2Focused, Team1, Team2
+lazy from .GameManager import WarriorsL, RangersL, SupportsL, BossesL, LoadAll, ConsoleText
 lazy from .Enums import HeroType
 lazy from . import BASEPATH
 
@@ -27,14 +27,25 @@ def genFrame(master:Frame|Tk, withPlace:bool=True) -> Frame:
     return frame
 
 
-class MainMenu:
+def Write(txt:str, error:bool):
+    CONSOLE.insert("1.0", txt, "error")
+CONSOLE:Text = Text(None, bg=BUTTONBG, fg=FG, wrap="word") # type: ignore
+CONSOLE.tag_config("error", foreground="red")
+ConsoleText.callback = Write
+
+
+class MainMenu: # Finished
     def __init__(self, master:Tk):
         self.master = master
         self.Frame:Frame = genFrame(master, False)
         self.Frame.config(width=master.winfo_screenwidth(), height=master.winfo_screenheight())
         self.Frame.pack()
+        CONSOLE.master = self.Frame
 
         self.Shade = ShadeShower(master)
+
+        self.Console = Button(self.Frame, bg=BUTTONBG, fg=FG, text="console", command=self.ConsoleControl)
+        self.Console.place(relx=0.3, rely=0.15, relheight=0.05, relwidth=0.4)
 
         self.ModifierButton = Label(self.Frame, bg=BUTTONBG, fg=FG, text="Modifiers", relief="raised")
         self.ModifierButton.place(relx=0.3, rely=0.2, relheight=0.1, relwidth=0.4)
@@ -54,6 +65,10 @@ class MainMenu:
 
         self.ViewButton = Button(self.Frame, text="CACHE", command=self.View, fg=FG, bg=BUTTONBG)
         self.ViewButton.place(relx=0.3, rely=0.7, relheight=0.1, relwidth=0.4)
+
+        self.ReloaderB = Button(self.Frame, text="Reload characters", command=self.Reloader, fg=FG, bg=BUTTONBG)
+        self.ReloaderB.place(relx=0.3, rely=0.8, relheight=0.1, relwidth=0.4)
+        self.ReloaderB.invoke()
 
     def ShowRules(self):
         RuleFrame(self.Frame)
@@ -75,7 +90,7 @@ class MainMenu:
                 modifier.set("Select")
         frame = genFrame(self.master, False)
         frame.bind("<Leave>", lambda e: frame.destroy())
-        frame.place(relx=0.3, rely=0.2, relwidth=0.4, relheight=0.6)
+        frame.place(relx=0.3, rely=0.2, relwidth=0.4, relheight=0.7)
         Checkbutton(frame, bg=BUTTONBG, fg=FG, text="ALLOW BAN", variable=ban).place(relx=0, relwidth=1, relheight=0.1, rely=0)
         Label(frame, text="Character Select Mode:", fg=FG, bg=BUTTONBG).place(relx=0, relwidth=1, rely=0.1, relheight=0.1)
         Button(frame, textvariable=modifier, command=change, fg=FG, bg=BUTTONBG).place(relx=0, relwidth=1, relheight=0.1, rely=0.2)
@@ -83,6 +98,17 @@ class MainMenu:
     def View(self):
         ViewCache(self.master)
 
+    def Reloader(self):
+        self.ReloaderB.config(state=DISABLED)
+        LoadAll(self.ReloaderB)
+        self.ReloaderB.config(state=NORMAL, text="Reload characters")
+
+    def ConsoleControl(self):
+        if CONSOLE.winfo_ismapped():
+            CONSOLE.place_forget()
+        else:
+            CONSOLE.place(relx=0.3, rely=0.2, relwidth=0.4, relheight=0.7)
+            CONSOLE.lift()
 
 class ShadeShower:
     def __init__(self, master:Tk):
@@ -90,8 +116,8 @@ class ShadeShower:
         self.Text = Text(self.master, width=100, height=100, bg=FRAMEBG, fg=FG)
         self.Text.bind("<Leave>", lambda e: self.Hide())
 
-    def Show(self, Character:type[BaseCharacter]|BaseCharacter, x:int, y:int):
-        self.Text.pack(x=x, y=y)
+    def Show(self, Character:type[BaseCharacter]|BaseCharacter, key:Event):
+        self.Text.pack(x=key.x, y=key.y)
         obj:BaseCharacter = None # type: ignore
         Get:bool = isinstance(Character, BaseCharacter)
         if Get: # if a live Character object
@@ -145,7 +171,7 @@ class ShadeShower:
         self.Text.pack_forget()
 
 
-class RuleFrame:
+class RuleFrame: # finished
     def __init__(self, master:Frame):
         self.Frame = genFrame(master)
 
@@ -177,7 +203,7 @@ class RuleFrame:
         self.Text.config(state=DISABLED)
 
 
-class CustomCharacterCreate:
+class CustomCharacterCreate: # TODO
     def __init__(self, master:Frame):
         self.Frame = genFrame(master)
 
@@ -208,7 +234,7 @@ class HorizontalHeroList:
         for i in range(0, count):
             photo = PhotoImage(file=self.pathList[i].IMGPath)
             button = Button(master=self.Frame, image=photo)
-            button.bind("<Button-3>", lambda e, ind=i: self.__rightclick(e, ind))
+            button.bind("<Button-3>", lambda e, ind=i: self.shower.Show(self.pathList[ind], e))
             width = 0.9/4
             button.place(relx=width*i, relwidth=width, rely=0, relheight=0.9)
 
@@ -225,16 +251,13 @@ class HorizontalHeroList:
     def place_forget(self):
         self.Frame.place_forget()
 
-    def __rightclick(self, e:Event, ind:int):
-        self.shower.Show(self.pathList[ind], e.x, e.y)
 
-
-class Arena:
+class Arena: # TODO
     def __init__(self, master:Frame):
         self.Frame = genFrame(master)
 
 
-class ViewCache:
+class ViewCache: # finished
     def __init__(self, master:Tk):
         self.Frame = genFrame(master)
 
@@ -304,6 +327,7 @@ class Selector:
     def __init__(self, master:Tk, shade:ShadeShower, gamemode:Literal["PvP", "BossBattle"]):
         self.frame = genFrame(master, True)
         self.shade = shade
+        
         if gamemode == "PvP":
             self.genPVP()
         elif gamemode == "BossBattle":
