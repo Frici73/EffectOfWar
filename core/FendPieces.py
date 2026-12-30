@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, Literal
 
+lazy from .CharacterMain import BaseCharacter
 lazy from tkinter import Tk, Button, Frame, Label, Text, Scale, PhotoImage, Event, Checkbutton, END, NORMAL, DISABLED, BooleanVar, StringVar
 lazy from os import listdir, remove
 lazy from os.path import join, relpath
@@ -7,9 +8,6 @@ lazy from .CharacterMain import Team1Focused, Team2Focused, Team1, Team2
 lazy from .GameManager import WarriorsL, RangersL, SupportsL, BossesL, LoadAll, ConsoleText
 lazy from .Enums import HeroType
 lazy from . import BASEPATH
-
-if TYPE_CHECKING:
-    from .CharacterMain import BaseCharacter
 
 FRAMEBG = "#CBC1AE"
 BUTTONBG = "#DAD9C9"
@@ -28,9 +26,10 @@ def genFrame(master:Frame|Tk, withPlace:bool=True) -> Frame:
 
 
 def Write(txt:str, error:bool):
-    CONSOLE.insert("1.0", txt, "error")
-CONSOLE:Text = Text(None, bg=BUTTONBG, fg=FG, wrap="word") # type: ignore
+    CONSOLE.insert("1.0", txt, "error" if error else "normal")
+CONSOLE:Text = Text(None, bg=BUTTONBG, wrap="word") # type: ignore
 CONSOLE.tag_config("error", foreground="red")
+CONSOLE.tag_config("normal", foreground=FG)
 ConsoleText.callback = Write
 
 
@@ -110,14 +109,16 @@ class MainMenu: # Finished
             CONSOLE.place(relx=0.3, rely=0.2, relwidth=0.4, relheight=0.7)
             CONSOLE.lift()
 
-class ShadeShower:
+class ShadeShower: # Finished
     def __init__(self, master:Tk):
         self.master:Tk = master
-        self.Text = Text(self.master, width=100, height=100, bg=FRAMEBG, fg=FG)
-        self.Text.bind("<Leave>", lambda e: self.Hide())
+        self.Text = Text(self.master, width=25, height=13, bg=FRAMEBG, fg=FG)
+        self.Text.bind("<Leave>", lambda e: self.Text.place_forget())
 
     def Show(self, Character:type[BaseCharacter]|BaseCharacter, key:Event):
-        self.Text.pack(x=key.x, y=key.y)
+        self.Unlock()
+        self.Text.place(x=key.x_root, y=int(key.y_root*0.9))
+        self.Text.lift()
         obj:BaseCharacter = None # type: ignore
         Get:bool = isinstance(Character, BaseCharacter)
         if Get: # if a live Character object
@@ -165,13 +166,14 @@ class ShadeShower:
                 Txt += f"Talent Max Stack: {obj.TalentState.Stack.Init} cooldown: {obj.TalentState.Cooldown.Init}\n"
 
         self.Text.insert("1.0", Txt)
+        self.Text.config(state=DISABLED)
 
-    def Hide(self):
+    def Unlock(self):
+        self.Text.config(state=NORMAL)
         self.Text.delete("1.0", END)
-        self.Text.pack_forget()
 
 
-class RuleFrame: # finished
+class RuleFrame: # Finished
     def __init__(self, master:Frame):
         self.Frame = genFrame(master)
 
@@ -208,7 +210,7 @@ class CustomCharacterCreate: # TODO
         self.Frame = genFrame(master)
 
 
-class HorizontalHeroList:
+class HorizontalHeroList: # TODO: make a callback for the selecting
     def __init__(self, master:Frame, shower:ShadeShower, pathList:list[type[BaseCharacter]], type:HeroType=HeroType.Warrior):
         self.Frame = genFrame(master, False)
         self.shower = shower
@@ -236,13 +238,15 @@ class HorizontalHeroList:
             button = Button(master=self.Frame, image=photo)
             button.bind("<Button-3>", lambda e, ind=i: self.shower.Show(self.pathList[ind], e))
             width = 0.9/4
-            button.place(relx=width*i, relwidth=width, rely=0, relheight=0.9)
+            button.place(relx=0.1+width*i, relwidth=width, rely=0, relheight=0.9)
 
             self.imgs.append((button, photo))
 
     def __onScroll(self):
-        for i in range(int(self.Scale.get()), min(4, len(self.pathList))):
-            self.imgs[i][1].configure(file=self.pathList[i].IMGPath)
+        scale = int(self.Scale.get())
+        for i in range(min(4, len(self.pathList))): # ha túl kevés a kép akkor nem változtat meg 4 képet
+            self.imgs[i][1].configure(file=self.pathList[scale+i].IMGPath)
+            self.imgs[i][0].bind("<Button-3>", lambda e, ind=i+scale: self.shower.Show(self.pathList[ind], e))
             self.Frame.update_idletasks()
 
     def place(self, relx:float, rely:float, relwidth:float, relheight:float):

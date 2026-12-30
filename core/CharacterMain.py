@@ -179,7 +179,6 @@ class CheckedStatBlock(StatBlock):
     def __init__(self, MaxValue: int, StartValue:int=0):
         super().__init__(MaxValue)
         self.Value = StartValue
-        del self.OnChange
 
     @staticmethod
     def __chocking(prev: int, current: int, block: StatBlock):
@@ -191,6 +190,9 @@ class CheckedStatBlock(StatBlock):
         self._onChange(self.Value, new, self)
         self.__current = new
         return self
+
+    def OnChange(self, onChange: Callable[[int, int, StatBlock], None]):
+        pass
 
 class Shift:
     def __init__(self, modeCount:int=1, cooldown:int=1, mode:ShiftMode=ShiftMode.Line):
