@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Literal
+from typing import Literal, Callable
 
 lazy from .CharacterMain import BaseCharacter
 lazy from tkinter import Tk, Button, Frame, Label, Text, Scale, PhotoImage, Event, Checkbutton, END, NORMAL, DISABLED, BooleanVar, StringVar
@@ -8,6 +8,7 @@ lazy from .CharacterMain import Team1Focused, Team2Focused, Team1, Team2
 lazy from .GameManager import WarriorsL, RangersL, SupportsL, BossesL, LoadAll, ConsoleText
 lazy from .Enums import HeroType
 lazy from . import BASEPATH
+lazy from Tools import Group
 
 FRAMEBG = "#CBC1AE"
 BUTTONBG = "#DAD9C9"
@@ -210,13 +211,15 @@ class CustomCharacterCreate: # TODO
         self.Frame = genFrame(master)
 
 
-class HorizontalHeroList: # TODO: make a callback for the selecting
-    def __init__(self, master:Frame, shower:ShadeShower, pathList:list[type[BaseCharacter]], type:HeroType=HeroType.Warrior):
+class HorizontalHeroList: # Finished
+    def __init__(self, master:Frame, shower:ShadeShower, pathList:list[type[BaseCharacter]], callback:Callable[[type[BaseCharacter]], None], type:HeroType=HeroType.Warrior):
         self.Frame = genFrame(master, False)
         self.shower = shower
 
+        self.callback = callback
+
         self.pathList:list[type[BaseCharacter]] = pathList
-        count = min(4, len(pathList))
+        count = min(4, len(self.pathList))
 
         self.Scale = Scale(self.Frame, bg=FRAMEBG, troughcolor=BUTTONBG, highlightthickness=0, from_=0, to=len(pathList)-count, showvalue=False, border=0, command=lambda e: self.__onScroll(), orient="horizontal")
         self.Scale.place(relx=0.1, relwidth=0.9, relheight=0.1, rely=0.9)
@@ -232,20 +235,47 @@ class HorizontalHeroList: # TODO: make a callback for the selecting
         else: # Boss
             self.Label.config(text="👺")
 
-        self.imgs:list[tuple[Button, PhotoImage]] = []
-        for i in range(0, count):
-            photo = PhotoImage(file=self.pathList[i].IMGPath)
-            button = Button(master=self.Frame, image=photo)
-            button.bind("<Button-3>", lambda e, ind=i: self.shower.Show(self.pathList[ind], e))
-            width = 0.9/4
-            button.place(relx=0.1+width*i, relwidth=width, rely=0, relheight=0.9)
+        self.imgs:list[Group[Button, PhotoImage]] = []
+        self.Frame.after(0, self.LoadBtns)
 
-            self.imgs.append((button, photo))
+    def LoadBtns(self):
+        width = 0.9/4
+        for i in range(0, min(4, len(self.pathList))):
+            # photo
+            photo = self.photo(i)
+            # btn
+            button = Button(master=self.Frame, image=photo, command=lambda ind=i:self.callback(self.pathList[ind]))
+            button.bind("<Button-3>", lambda e, ind=i: self.shower.Show(self.pathList[ind], e))
+            button.place(relx=0.1+width*i, relwidth=width, rely=0, relheight=0.9)
+            self.imgs.append(Group(button, photo))
+
+    def photo(self, photoIndex:int):
+        self.Frame.update_idletasks()
+
+        imgSize = (
+            int(self.Frame.winfo_width()*0.9/4),
+            int(self.Frame.winfo_height()*0.9)
+        )
+
+        newPhoto = PhotoImage(file=self.pathList[photoIndex].IMGPath)
+
+        ratio = min(
+            imgSize[0]/newPhoto.width(),
+            imgSize[1]/newPhoto.height()
+        )
+
+        newPhoto = newPhoto.subsample(
+            max(1, int(1/ratio)),
+            max(1, int(1/ratio))
+        )
+
+        return newPhoto
 
     def __onScroll(self):
         scale = int(self.Scale.get())
         for i in range(min(4, len(self.pathList))): # ha túl kevés a kép akkor nem változtat meg 4 képet
-            self.imgs[i][1].configure(file=self.pathList[scale+i].IMGPath)
+            self.imgs[i][1] = self.photo(scale+i)
+            self.imgs[i][0].config(command=lambda ind=scale+i:self.callback(self.pathList[ind]), image=self.imgs[i][1])
             self.imgs[i][0].bind("<Button-3>", lambda e, ind=i+scale: self.shower.Show(self.pathList[ind], e))
             self.Frame.update_idletasks()
 
@@ -339,19 +369,22 @@ class Selector:
 
     def genPVP(self):
         HeroLists:list[HorizontalHeroList] = []
-        HeroLists.append(HorizontalHeroList(self.frame, self.shade, WarriorsL))
-        HeroLists.append(HorizontalHeroList(self.frame, self.shade, RangersL, HeroType.Ranger))
-        HeroLists.append(HorizontalHeroList(self.frame, self.shade, SupportsL, HeroType.Support))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, WarriorsL, self.Selecting))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, RangersL, self.Selecting, HeroType.Ranger))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, SupportsL, self.Selecting, HeroType.Support))
 
         for index, HeroList in enumerate(HeroLists):
             HeroList.place(0, 0.33*index, 0.6, 0.33)
 
     def genBOSS(self):
         HeroLists:list[HorizontalHeroList] = []
-        HeroLists.append(HorizontalHeroList(self.frame, self.shade, WarriorsL))
-        HeroLists.append(HorizontalHeroList(self.frame, self.shade, RangersL, HeroType.Ranger))
-        HeroLists.append(HorizontalHeroList(self.frame, self.shade, SupportsL, HeroType.Support))
-        HeroLists.append(HorizontalHeroList(self.frame, self.shade, BossesL, HeroType.Boss))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, WarriorsL, self.Selecting))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, RangersL, self.Selecting, HeroType.Ranger))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, SupportsL, self.Selecting, HeroType.Support))
+        HeroLists.append(HorizontalHeroList(self.frame, self.shade, BossesL, self.Selecting, HeroType.Boss))
 
         for index, HeroList in enumerate(HeroLists):
             HeroList.place(0, 0.25*index, 0.6, 0.25)
+
+    def Selecting(self, cls:type[BaseCharacter]):
+        pass
